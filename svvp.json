@@ -17,6 +17,11 @@
       "sut": ["uefi-serial-log"]
     }
   },
+  "sequence_test_names": [
+    "LoadGen Server Stress - Run First - Set Machine Policies",
+    "LoadGen Server Stress - Start Test for Server",
+    "LoadGen Server Stress - Run Last - Reset Machine Policies"
+  ],
   "reject_test_names": [
     "__Windows_11_22H2_reject_test_names",
     "Secure Boot Manual Logo Test",
@@ -34,9 +39,6 @@
     "UEFI GOP mode test",
     "USB Generic HID Test",
     "Secure Boot Manual Logo Test",
-    "LoadGen Server Stress - Run First - Set Machine Policies",
-    "LoadGen Server Stress - Run Last - Reset Machine Policies",
-    "LoadGen Server Stress - Start Test for Server",
     "BitLocker Tpm+PIN+ USB and Recovery Password tests",
     "Profile Interrupt Test",
     "TPM 2.0 - Supplemental test",
@@ -48,6 +50,38 @@
     "TPM 2.0 TCG Physical Presence Interface 1.3 Test"
   ],
   "tests_config": [
+    {
+      "tests": [
+        "^LoadGen Server Stress - Run First - Set Machine Policies$"
+      ],
+      "skip_retry": true,
+      "parameters": [
+        {
+          "name": "DomainName_LLU",
+          "value": "svvp.test"
+        },
+        {
+          "name": "UserName_LLU",
+          "value": "Administrator"
+        },
+        {
+          "name": "Password_LLU",
+          "value": "Svvp5.DC"
+        }
+      ]
+    },
+    {
+      "tests": [
+        "^LoadGen Server Stress - Start Test for Server$"
+      ],
+      "skip_retry": true
+    },
+    {
+      "tests": [
+        "^LoadGen Server Stress - Run Last - Reset Machine Policies$"
+      ],
+      "skip_retry": true
+    },
     {
       "tests": [
         "^Debug Capability Test \\(Logo\\)$"

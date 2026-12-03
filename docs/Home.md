@@ -196,6 +196,7 @@ bin/triggers_check --diff /path/to/diff.txt --triggers /path/to/triggers.yml
 
 On SVVP platforms with a `domain_controller` block, AutoHCK joins all configured clients to the domain before running any HLK tests.
 Supply `domain_username` and `domain_password` under the `config.json` key in the host's `override.json`.
+Each platform can use its own DC and domain instance. Use the same domain name and LoadGen account credentials configured in `svvp.json` on each instance.
 Each fresh session keeps its DC disk overlay and NVRAM copy in the workspace for resume. Keep the backing image unchanged while saved sessions use it.
 See the [Win2025 SVVP platform example](../lib/engines/hcktest/platforms/Win2025x64_gui_svvp.json).
 

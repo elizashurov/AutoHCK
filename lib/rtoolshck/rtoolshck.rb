@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../auxiliary/powershell'
 require_relative 'exceptions'
 require_relative 'ether'
 require_relative 'ssh_file_manager'
@@ -922,14 +923,49 @@ module AutoHCK
         ]
         cmd_line << 'json' if @json
         cmd_line << "-sup '#{sup}'" unless sup.nil?
-        cmd_line << "-parameters '#{parameters.to_json}'" unless parameters.nil?
+        if parameters
+          # The Studio command socket reads ASCII.
+          json = JSON.generate(parameters, ascii_only: true)
+          cmd_line << "-parameters #{PowerShell.string_literal(json)}"
+        end
         cmd_line << "-IPv6 '#{ipv6}'" unless ipv6.nil?
 
-        handle_return(@toolshck_ether.cmd(cmd_line.join(' ')))
+        queue_test_response(cmd_line.join(' '), parameters)
       end
     end
 
     private
+
+    def queue_test_response(command, parameters)
+      if parameters.is_a?(Hash)
+        password = parameters.find { |name, _value| name.to_s.casecmp?('Password_LLU') }&.last.to_s
+        return sensitive_queue_test_response(command, password) unless password.empty?
+      end
+
+      handle_return(@toolshck_ether.cmd(command))
+    end
+
+    def sensitive_queue_test_response(command, password)
+      # Transport errors can quote the command. HLK errors can quote the decoded password.
+      json_password = JSON.generate(password, ascii_only: true)[1...-1]
+      pattern = Regexp.union(PowerShell.string_literal(json_password)[1...-1], json_password, password)
+
+      redact_queue_test_response(@toolshck_ether.cmd(command), pattern)
+    rescue EtherError => e
+      raise EtherError.new(e.where), e.message.gsub(pattern, '[redacted]'), cause: nil
+    rescue JSON::ParserError
+      raise RToolsHCKActionError.new('queue_test'), 'Studio returned an invalid queue-test response', cause: nil
+    end
+
+    def redact_queue_test_response(stream, pattern)
+      return handle_return(stream.gsub(pattern, '[redacted]')) unless @json
+
+      result = handle_return(stream)
+      if result.is_a?(Hash) && (message = result['message']).is_a?(String)
+        result['message'] = message.gsub(pattern, '[redacted]')
+      end
+      result
+    end
 
     def do_upload_and_update_filter(l_filter)
       r_filter = run('$env:DTMBIN').strip + SecureRandom.uuid

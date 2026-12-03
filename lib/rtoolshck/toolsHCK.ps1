@@ -2099,10 +2099,16 @@ if ($server) {
     sendtcpsocket("START")
 }
 
+$lluPasswordPattern = '("Password_LLU"\s*:\s*)"(?:\\.|[^"\\])*"'
 while($true) {
     if ($server) {
         $cmdline = receivetcpsocket
-        Write-Host (gettimestamp) "received ($cmdline), processing..."
+        $sensitiveCommand = $cmdline -match '^queuetest\s' -and $cmdline -match $lluPasswordPattern
+        $loggedCommand = $cmdline
+        if ($sensitiveCommand) {
+            $loggedCommand = $cmdline -replace $lluPasswordPattern, '$1"[redacted]"'
+        }
+        Write-Host (gettimestamp) "received ($loggedCommand), processing..."
     } else {
         Write-Host -NoNewline "toolsHCK@$ControllerName> "
         $cmdline = Read-Host
@@ -2157,8 +2163,9 @@ while($true) {
     $JoinedOutput = $output -join [Environment]::NewLine
 
     if ($server) {
-        Write-Host (gettimestamp) "sending result for ($cmdline):"
-        Write-Host $JoinedOutput
+        Write-Host (gettimestamp) "sending result for ($loggedCommand):"
+        # HLK errors can echo the password, so the caller redacts the reply.
+        if (-not $sensitiveCommand) { Write-Host $JoinedOutput }
         sendtcpsocket($JoinedOutput)
     } else {
         Write-Host $JoinedOutput
