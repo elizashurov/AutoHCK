@@ -5,7 +5,8 @@ require_relative '../../lib/all'
 PLATFORM_FIELD_NAMES = AutoHCK::Models::HLKPlatform.props.keys.map(&:to_s).freeze
 CLIENT_FIELD_NAMES = AutoHCK::Models::HLKClient.props.keys.map(&:to_s).freeze
 CLIENTS_OPTIONS_FIELD_NAMES = AutoHCK::Models::HLKPlatformClientsOptions.props.keys.map(&:to_s).freeze
-NESTED_PLATFORM_KEYS = %w[clients clients_options].freeze
+DOMAIN_CONTROLLER_FIELD_NAMES = AutoHCK::Models::DomainController.props.keys.map(&:to_s).freeze
+NESTED_PLATFORM_KEYS = %w[clients clients_options domain_controller].freeze
 PLATFORMS_GLOB = File.join(AutoHCK::HCKTest::PLATFORMS_JSON_DIR, '*.json').freeze
 
 def platform_json_field_names_in(hash, allowed_names)
@@ -39,6 +40,17 @@ def register_clients_options_examples(raw)
   end
 end
 
+def register_domain_controller_examples(raw)
+  domain_controller_raw = raw['domain_controller']
+  return unless domain_controller_raw.is_a?(Hash)
+
+  domain_controller_fields = platform_json_field_names_in(domain_controller_raw, DOMAIN_CONTROLLER_FIELD_NAMES)
+
+  it 'parses and validates domain_controller fields from JSON' do
+    expect_parsed_fields_match_json!(platform.domain_controller, domain_controller_raw, domain_controller_fields)
+  end
+end
+
 def register_clients_keys_example(raw)
   return unless raw.key?('clients')
 
@@ -65,6 +77,7 @@ def define_hlk_platform_json_file_examples(basename, json_path, raw)
 
     register_platform_fields_examples(raw)
     register_clients_options_examples(raw)
+    register_domain_controller_examples(raw)
     register_clients_keys_example(raw)
     register_client_fields_examples(raw)
   end

@@ -10,6 +10,8 @@ module AutoHCK
     include Helper
 
     autoload_relative :Tests, 'tests'
+    autoload_relative :DomainAccount, 'domain_account'
+    autoload_relative :DomainPreparation, 'domain_preparation'
 
     attr_reader :config, :drivers, :platform, :extensions, :platform_clients
 
@@ -148,6 +150,10 @@ module AutoHCK
       @project.options.test.svvp ? svvp_target : whql_target
     end
 
+    def domain_mode?
+      !@project.engine_platform.domain_controller.nil?
+    end
+
     def svvp_tests_config
       @svvp_info&.tests_config || []
     end
@@ -237,8 +243,7 @@ module AutoHCK
     end
 
     def configure_and_synchronize_clients
-      run_only = @project.options.test.manual && @project.options.test.driver_path.nil?
-
+      run_only = run_only?
       @clients.each_value do |client|
         client.configure(run_only:)
       end
@@ -247,27 +252,49 @@ module AutoHCK
       @clients.each_value(&:synchronize)
     end
 
-    def configure_setup_and_synchronize
-      return configure_and_synchronize_clients unless @studio.tools.nil?
+    def configure_setup_and_synchronize(allow_join:)
+      initial_setup = @studio.tools.nil?
+      if domain_mode?
+        # Keep the overlays so a partial join can be investigated.
+        keep_setup_snapshots if initial_setup
+        preparation = DomainPreparation.new(@project, @clients.keys, @domain_controller_runner, @domain_account)
+        preparation.configure(@studio, allow_join:, wait_for_pool: !run_only?) { configure_hlk_setup }
+      else
+        configure_hlk_setup
+        keep_setup_snapshots if initial_setup
+      end
+      @project.save_session if initial_setup && !@project.restored?
+    end
 
-      @studio.configure(@project.engine_platform.clients)
-      configure_and_synchronize_clients
+    def keep_setup_snapshots
       @studio.keep_snapshot
       @clients.each_value(&:keep_snapshot)
-      @project.save_session unless @project.restored?
+    end
+
+    def configure_hlk_setup
+      @studio.configure(@project.engine_platform.clients, local_accounts: domain_mode?) unless @studio.tools
+      configure_and_synchronize_clients
+    end
+
+    def run_only?
+      test_options = @project.options.test
+      test_options.manual && test_options.driver_path.nil? && !@project.restored?
     end
 
     def run_clients_and_configure_setup(scope, **opts)
       retries = 0
+      # Resume and Secure Boot must keep the original AD machine accounts.
+      allow_join = opts.fetch(:create_snapshot, true) && !opts[:boot_from_snapshot]
       begin
         scope.transaction do |tmp_scope|
           run_clients tmp_scope, keep_alive: true, **opts
 
-          configure_setup_and_synchronize
+          configure_setup_and_synchronize(allow_join:)
         end
       rescue AutoHCKError => e
         @project.logger.warn("Running and configuring setup failed: (#{e.class}) #{e.message}")
-        raise e unless (retries += 1) < AUTOHCK_RETRIES
+        # An interrupted join may have changed AD before the client rebooted.
+        raise if domain_mode? || (retries += 1) >= AUTOHCK_RETRIES
 
         @project.logger.info('Trying again to run and configure setup')
         retry
@@ -318,8 +345,7 @@ module AutoHCK
     def pause_run_if_needed(exception = nil)
       test_options = @project.options.test
 
-      # @tests is created in prepare_tests method
-      # so it always exists. So we can use @tests.tests instead of @tests&.tests
+      # Check the exception first because domain setup can fail before @tests exists.
       auto_manual_need = test_options.auto_manual &&
                          (!exception.nil? || @tests.tests&.any?(&:failed?))
 
@@ -382,7 +408,7 @@ module AutoHCK
     def run_fresh_session
       # Export a partial project so failures can be investigated in Studio.
       ex1 = rescue2return { run_tests_without_config }
-      ex2 = rescue2return { run_tests_with_config }
+      ex2 = rescue2return { run_tests_with_config } unless ex1 && domain_mode?
       ex3, ex4 = export_test_results
 
       # The first failure may have caused the ones that followed.
@@ -400,6 +426,10 @@ module AutoHCK
 
     def auto_run
       ResourceScope.open do |scope|
+        if domain_mode?
+          @domain_account = DomainPreparation.validate_configuration!(@project)
+          @domain_controller_runner = @project.setup_manager.run_domain_controller(scope)
+        end
         run_studio(scope, **init_vm_options)
         sleep 5 until @studio.up?
 

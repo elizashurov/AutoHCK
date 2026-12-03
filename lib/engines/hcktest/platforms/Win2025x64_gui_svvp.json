@@ -5,7 +5,17 @@
   "setupmanager": "qemuhck",
   "tpm_state": true,
   "enlightenments_state": true,
+  "disable_credential_guard_for_domain_clients": true,
   "st_image": "HLK2025.qcow2",
+  "domain_controller": {
+    "name": "SVVP-DC",
+    "image": "SVVP-DC-Win2025.qcow2",
+    "nvram": "SVVP-DC-Win2025.nvram",
+    "uuid": "6efc1b2d-a105-4fce-916d-a26c880ef252",
+    "mac": "52:54:00:25:dc:20",
+    "ip": "192.168.100.20",
+    "domain": "svvp.test"
+  },
   "clients": {
     "c1": {
       "name": "CL1",
@@ -22,6 +32,14 @@
       "memory_gb": 8,
       "winrm_addr": "192.168.100.3",
       "image": "HLK2025-C2-Win2025x64-gui.qcow2"
+    },
+    "c3": {
+      "name": "CL3",
+      "role": "stress",
+      "cpus": 4,
+      "memory_gb": 8,
+      "winrm_addr": "192.168.100.4",
+      "image": "HLK2025-C3-Win2025x64-gui.qcow2"
     }
   }
 }

@@ -217,14 +217,13 @@ module AutoHCK
       retry
     end
 
-    def run_on_machine(machine, desc, cmd)
+    def run_on_machine(machine, desc, cmd, retry_on_failure: true)
       retries ||= 0
       act_with_tools_on_machine(machine) { _1.run_on_machine(machine, cmd) }
     rescue ToolsHCKError => e
       @logger.warn(e.message)
-      unless (retries += 1) < ACTION_RETRIES
-        raise RunOnMachineError,
-              "Running command (#{desc}) on machine #{machine} failed"
+      unless retry_on_failure && (retries += 1) < ACTION_RETRIES
+        raise RunOnMachineError, "Running command (#{desc}) on machine #{machine} failed"
       end
 
       sleep ACTION_RETRY_SLEEP

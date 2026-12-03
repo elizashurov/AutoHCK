@@ -192,6 +192,13 @@ bin/auto_hck test --latest-session
 bin/triggers_check --diff /path/to/diff.txt --triggers /path/to/triggers.yml
 ```
 
+### Domain join for SVVP
+
+On SVVP platforms with a `domain_controller` block, AutoHCK joins all configured clients to the domain before running any HLK tests.
+Supply `domain_username` and `domain_password` under the `config.json` key in the host's `override.json`.
+Each fresh session keeps its DC disk overlay and NVRAM copy in the workspace for resume. Keep the backing image unchanged while saved sessions use it.
+See the [Win2025 SVVP platform example](../lib/engines/hcktest/platforms/Win2025x64_gui_svvp.json).
+
 ### Workspace
 
 When starting AutoHCK a session workspace will be created inside the workspace directory configured in `config.json` at the path:
