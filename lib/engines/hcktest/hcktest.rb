@@ -350,6 +350,7 @@ module AutoHCK
         raise EngineError, 'HLK test target is not defined' unless @project.options.test.manual
 
         @project.logger.info('HLK test target is not defined, allow in manual mode')
+        @test_list = []
         return
       end
 
@@ -379,21 +380,22 @@ module AutoHCK
     end
 
     def run_fresh_session
-      # Try to export the project package even if some of the steps fail, it can be
-      # used to simplify the HLK process by reusing the created package and just fixing
-      # the root cause of the failure without the need to run all other tests
+      # Export a partial project so failures can be investigated in Studio.
       ex1 = rescue2return { run_tests_without_config }
       ex2 = rescue2return { run_tests_with_config }
-      ex3 = rescue2return { @tests.create_project_package }
+      ex3, ex4 = export_test_results
 
-      # Sometimes results file missing filters for last test
-      # After creating project package, all filters should be applied
-      # Reload tests and update results to make sure the final report is correct
-      ex4 = rescue2return { @tests.update_tests_and_results }
-
-      # Propagate the first exception if any occurred; the most likely other exceptions are just
-      # consequences of the first one and will be resolved after fixing the first root cause
+      # The first failure may have caused the ones that followed.
       [ex1, ex2, ex3, ex4].each { |e| raise e if e }
+    end
+
+    def export_test_results
+      return [] unless @tests
+
+      package_error = rescue2return { @tests.create_project_package }
+
+      # Refresh after export so the report includes filters applied to the last test.
+      [package_error, rescue2return { @tests.update_tests_and_results }]
     end
 
     def auto_run
