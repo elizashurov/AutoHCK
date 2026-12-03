@@ -69,6 +69,8 @@ module AutoHCK
       const :clients, T::Hash[String, HLKClient]
       const :extra_software, T::Array[String], default: []
       const :attach_devices, T::Array[String], default: []
+      const :domain_controller, T.nilable(DomainController), default: nil
+      const :disable_credential_guard_for_domain_clients, T::Boolean, default: false
 
       # client_id is the client's 1-based position in the clients map.
       sig { params(client_id: Integer).returns(T.nilable(HLKClient)) }
@@ -83,11 +85,25 @@ module AutoHCK
       def deserialize(hash, strict = false)
         super
 
-        validate_qemuhck if setupmanager == 'qemuhck'
+        validate_domain_options
+        return unless setupmanager == 'qemuhck'
+
+        validate_qemuhck
+        domain_controller&.validate!
       end
       # rubocop:enable Style/OptionalBooleanParameter
 
       private
+
+      sig { void }
+      def validate_domain_options
+        if domain_controller && setupmanager != 'qemuhck'
+          raise InvalidConfigFile, 'Domain controller support requires the qemuhck setup manager'
+        end
+        return unless disable_credential_guard_for_domain_clients && domain_controller.nil?
+
+        raise InvalidConfigFile, 'Disabling Credential Guard for domain clients requires a domain controller'
+      end
 
       sig { void }
       def validate_qemuhck
