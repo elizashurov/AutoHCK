@@ -269,7 +269,7 @@ module AutoHCK
       if @no_studio
         logger('debug', 'initialize') { "no-studio mode: clients=#{@clients_addrs.keys}" }
       else
-        logger('debug', 'initialize') { "#{@user}:#{@pass}@#{@addr}" }
+        logger('debug', 'initialize') { "#{@user}@#{@addr}" }
         load_winrm_ps
         load_studio_fs
         start_studio_services
@@ -352,8 +352,9 @@ module AutoHCK
 
       options = winrm_options_factory(
         clients_addr[:addr], clients_addr[:port] || WINRM_DEFAULT_PORT,
-        @user, @pass
+        clients_addr.fetch(:user, @user), clients_addr.fetch(:pass, @pass)
       )
+      options.merge!(clients_addr.fetch(:winrm_options, {}))
       apply_machine_timeout(options, operation_timeout)
       WinRM::Connection.new(options)
     end
